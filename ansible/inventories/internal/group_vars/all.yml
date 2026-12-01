@@ -9,3 +9,16 @@ dios_traefik_websecure_nodeport: 30443
 dios_etcd_snapshot_retention: 14
 ansible_user: ubuntu
 ansible_become: true
+
+# Verified on the internal node:
+#   docker.io  — OK
+#   quay.io    — OK
+#   public.ecr.aws (CloudFront) — NOT OK
+# Only rewrite what is broken. Do not mirror docker.io/quay.io.
+# See docs/REGISTRY_ACCESS.md.
+dios_registry_mirrors:
+  public.ecr.aws:
+    endpoints:
+      - https://registry-1.docker.io
+    rewrite:
+      "^docker/library/(.*)": "library/$1"

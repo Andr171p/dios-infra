@@ -42,6 +42,21 @@
     msg: Existing K3s configuration differs; review before changing it.
   when: k3s_config.changed and k3s_unit.stat.exists
 
+- name: Render containerd registries.yaml
+  ansible.builtin.template:
+    src: registries.yaml.j2
+    dest: "{{ dios_k3s_registries_path }}"
+    mode: "0600"
+  register: k3s_registries
+  when: dios_registry_mirrors | length > 0
+
+- name: Remove registries.yaml when no mirrors configured
+  ansible.builtin.file:
+    path: "{{ dios_k3s_registries_path }}"
+    state: absent
+  register: k3s_registries_removed
+  when: dios_registry_mirrors | length == 0
+
 - name: Render Traefik HelmChartConfig for NodePort publish
   ansible.builtin.template:
     src: traefik-config.yaml.j2
@@ -76,6 +91,15 @@
     src: /usr/local/bin/k3s
     dest: /usr/local/lib/dios/bin/kubectl
     state: link
+
+- name: Restart K3s to load registries.yaml changes
+  ansible.builtin.systemd:
+    name: k3s
+    state: restarted
+  when:
+    - dios_restart_k3s_on_registry_change | bool
+    - k3s_unit.stat.exists
+    - (k3s_registries is changed) or (k3s_registries_removed is changed)
 
 - name: Wait until node is Ready
   ansible.builtin.command: >

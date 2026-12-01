@@ -8,4 +8,9 @@ dios_traefik_web_nodeport: 30080
 dios_traefik_websecure_nodeport: 30443
 dios_etcd_snapshot_retention: 14
 dios_k3s_config_path: /etc/rancher/k3s/config.yaml
+dios_k3s_registries_path: /etc/rancher/k3s/registries.yaml
 dios_k3s_manifests_path: /var/lib/rancher/k3s/server/manifests
+# Empty by default; inventories enable rewrites for unreachable registries.
+dios_registry_mirrors: {}
+dios_registry_configs: {}
+dios_restart_k3s_on_registry_change: true

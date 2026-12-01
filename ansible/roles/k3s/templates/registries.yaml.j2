@@ -1,0 +1,21 @@
+# Managed by dios-infra ansible role k3s.
+# containerd registry mirrors / rewrites for hosts that cannot reach every upstream.
+# Docs: https://docs.k3s.io/installation/private-registry
+mirrors:
+{% for name, mirror in dios_registry_mirrors.items() %}
+  "{{ name }}":
+    endpoint:
+{% for ep in mirror.endpoints %}
+      - "{{ ep }}"
+{% endfor %}
+{% if mirror.rewrite is defined and mirror.rewrite %}
+    rewrite:
+{% for src, dst in mirror.rewrite.items() %}
+      "{{ src }}": "{{ dst }}"
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if dios_registry_configs %}
+configs:
+{{ dios_registry_configs | to_nice_yaml(indent=2) | indent(2, first=False) }}
+{% endif %}

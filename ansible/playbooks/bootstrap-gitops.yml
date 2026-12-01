@@ -11,6 +11,10 @@
     argo_cd_install_sha256: 22b404352546b3bd000cd8354de793e8ca748fc8f3b2798cefe397dc4cafef27
     sealed_secrets_version: v0.41.2
     sealed_secrets_sha256: 5973b18ef77ae91e464bac62542a12c48844a08da69d80e45a8fc7f0d67fe205
+    # Upstream install.yaml uses public.ecr.aws/docker/library/redis.
+    # Rewrite declaratively via kustomize images: (and registries.yaml for pulls).
+    argo_cd_redis_image: docker.io/library/redis
+    argo_cd_redis_tag: "8.10.1-alpine"
   tasks:
     - name: Wait for node Ready
       ansible.builtin.command: >-
@@ -26,17 +30,37 @@
       register: ns_apply
       changed_when: "'created' in ns_apply.stdout or 'configured' in ns_apply.stdout"
 
+    - name: Prepare Argo CD bootstrap directory
+      ansible.builtin.file:
+        path: /tmp/argocd-bootstrap
+        state: directory
+        mode: "0755"
+
     - name: Download Argo CD install manifests
       ansible.builtin.get_url:
         url: "https://raw.githubusercontent.com/argoproj/argo-cd/{{ argo_cd_version }}/manifests/install.yaml"
-        dest: /tmp/argocd-install.yaml
+        dest: /tmp/argocd-bootstrap/install.yaml
         mode: "0644"
         checksum: "sha256:{{ argo_cd_install_sha256 }}"
 
-    - name: Apply Argo CD
+    - name: Render kustomization with pinned redis image rewrite
+      ansible.builtin.copy:
+        dest: /tmp/argocd-bootstrap/kustomization.yaml
+        mode: "0644"
+        content: |
+          apiVersion: kustomize.config.k8s.io/v1beta1
+          kind: Kustomization
+          resources:
+            - install.yaml
+          images:
+            - name: public.ecr.aws/docker/library/redis
+              newName: {{ argo_cd_redis_image }}
+              newTag: "{{ argo_cd_redis_tag }}"
+
+    - name: Apply Argo CD via kustomize
       ansible.builtin.command: >-
         {{ kubectl }} --kubeconfig={{ kubeconfig }} apply --server-side
-        -n argocd -f /tmp/argocd-install.yaml
+        -k /tmp/argocd-bootstrap
       register: argo_apply
       changed_when: "'configured' in argo_apply.stdout or 'created' in argo_apply.stdout"
 
@@ -59,6 +83,7 @@
         {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd
         rollout status {{ item }} --timeout=300s
       loop:
+        - deployment/argocd-redis
         - statefulset/argocd-application-controller
         - deployment/argocd-repo-server
         - deployment/argocd-applicationset-controller
