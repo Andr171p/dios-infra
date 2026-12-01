@@ -1,0 +1,66 @@
+name: Validate infrastructure
+on: [push, pull_request, workflow_dispatch]
+permissions: {contents: read}
+
+jobs:
+  structure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Structure and shell syntax
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s recovery/tests -v
+          find recovery/scripts ansible -type f -name '*.sh' -print0 | xargs -0 -r shellcheck
+          find recovery/scripts -type f -name '*.sh' -print0 | xargs -0 -r bash -n
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+          try:
+              import yaml
+          except ImportError:
+              import subprocess
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "pyyaml", "-q"])
+              import yaml
+          errors = []
+          for path in Path("kubernetes").rglob("*.yaml"):
+              text = path.read_text(encoding="utf-8")
+              try:
+                  list(yaml.safe_load_all(text))
+              except Exception as exc:  # noqa: BLE001
+                  errors.append(f"{path}: {exc}")
+          if errors:
+              print("\n".join(errors))
+              raise SystemExit(1)
+          print(f"parsed {sum(1 for _ in Path('kubernetes').rglob('*.yaml'))} yaml files")
+          PY
+
+  kustomize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Install kustomize
+        run: |
+          set -euo pipefail
+          curl -fsSL https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash
+          sudo mv kustomize /usr/local/bin/
+      - name: Build critical overlays
+        run: |
+          set -euo pipefail
+          kustomize build kubernetes/clusters/internal/namespaces >/dev/null
+          kustomize build kubernetes/clusters/internal/gitops >/dev/null
+          kustomize build kubernetes/clusters/internal/contracts/media >/dev/null
+          kustomize build kubernetes/platform/storage >/dev/null
+          kustomize build kubernetes/platform/networking >/dev/null
+          kustomize build kubernetes/security/clamav/overlays/stage >/dev/null
+          kustomize build kubernetes/security/clamav/overlays/demo >/dev/null
+          kustomize build kubernetes/data/redis/overlays/internal/stage >/dev/null
+          kustomize build kubernetes/data/redis/overlays/internal/demo >/dev/null
+          kustomize build kubernetes/orchestration/temporal/provisioning >/dev/null
+          # postgres overlay references CNPG CRDs — still must render
+          kustomize build kubernetes/data/postgres/overlays/internal >/dev/null
+          kustomize build kubernetes/data/mongodb/overlays/internal >/dev/null

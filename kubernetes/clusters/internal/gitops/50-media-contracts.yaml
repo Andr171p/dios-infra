@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: media-infrastructure-contracts
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "50"
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/Andr171p/dios-infra.git
+    targetRevision: main
+    path: kubernetes/clusters/internal/contracts/media
+  destination:
+    server: https://kubernetes.default.svc
+    # Multi-namespace resources; namespace here is unused for cluster-scoped apply via kustomize.
+    namespace: dios-stage
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true

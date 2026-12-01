@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: media-infrastructure
+  namespace: dios-demo
+  labels:
+    dios.internal/contract: infrastructure
+    dios.internal/service: media
+    dios.internal/environment: demo
+data:
+  POSTGRES_HOST: postgres-shared-rw.platform-data.svc.cluster.local
+  POSTGRES_PORT: "5432"
+  POSTGRES_DATABASE: demo_media
+  POSTGRES_USER: demo_media_app
+  TEMPORAL_ADDRESS: temporal-frontend.platform-workflows.svc.cluster.local:7233
+  TEMPORAL_NAMESPACE: demo-media
+  TEMPORAL_INGESTION_TASK_QUEUE: ingestion
+  TEMPORAL_DELETION_TASK_QUEUE: deletion
+  TEMPORAL_EXPIRATION_TASK_QUEUE: expiration
+  REDIS_HOST: redis-demo.platform-data.svc.cluster.local
+  REDIS_PORT: "6379"
+  CLAMAV_HOST: clamav.platform-security-demo.svc.cluster.local
+  CLAMAV_PORT: "3310"
+  OBJECT_STORAGE_BUCKET: demo-media
+  OBJECT_STORAGE_ENDPOINT: ""

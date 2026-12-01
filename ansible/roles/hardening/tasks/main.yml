@@ -1,0 +1,44 @@
+---
+- name: Disable swap for kubelet compatibility
+  ansible.builtin.shell: |
+    set -euo pipefail
+    swapoff -a || true
+    if grep -Eq '^[^#].*\sswap\s' /etc/fstab; then
+      sed -ri 's/^([^#].*\s+swap\s+)/#\1/' /etc/fstab
+      echo changed
+    fi
+  args:
+    executable: /bin/bash
+  register: swap_off
+  changed_when: "'changed' in swap_off.stdout"
+
+- name: Load br_netfilter and overlay
+  ansible.builtin.shell: |
+    set -euo pipefail
+    modprobe br_netfilter
+    modprobe overlay
+    install -d /etc/modules-load.d
+    printf '%s\n' br_netfilter overlay > /etc/modules-load.d/dios-k3s.conf
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Apply sysctl for bridge filtering and forwarding
+  ansible.builtin.shell: |
+    set -euo pipefail
+    cat >/etc/sysctl.d/99-dios-k3s.conf <<'EOF'
+    net.bridge.bridge-nf-call-iptables = 1
+    net.bridge.bridge-nf-call-ip6tables = 1
+    net.ipv4.ip_forward = 1
+    EOF
+    sysctl --system >/dev/null
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Reminder — restrict Kubernetes API and NodePorts at the host firewall
+  ansible.builtin.debug:
+    msg: >-
+      Limit 6443/TCP to admin networks and NodePorts
+      {{ dios_traefik_web_nodeport }}/{{ dios_traefik_websecure_nodeport }}
+      to the internal reverse proxy. Do not expose databases or brokers.

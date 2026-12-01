@@ -1,0 +1,4 @@
+---
+# Populate when production infrastructure is provisioned separately from Stage.
+dios_pod_cidr: 10.44.0.0/16
+dios_service_cidr: 10.45.0.0/16

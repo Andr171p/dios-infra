@@ -1,0 +1,11 @@
+---
+- name: Self-hosted runner install is optional
+  ansible.builtin.debug:
+    msg: >-
+      Set dios_github_runner_enabled=true and provide a registration token
+      via an extra-var or sealed secret workflow before enabling this role.
+  when: not dios_github_runner_enabled | bool
+
+- name: Skip runner provisioning when disabled
+  ansible.builtin.meta: end_host
+  when: not dios_github_runner_enabled | bool

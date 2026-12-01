@@ -1,0 +1,11 @@
+---
+dios_pod_cidr: 10.42.0.0/16
+dios_service_cidr: 10.43.0.0/16
+dios_k3s_version: v1.37.2+k3s1
+dios_k3s_binary_sha256: 265b3ee6a3198ef14033c63ef46cbb32370d83795199fb6d1b01f21575eddbda
+dios_k3s_install_sha256: ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b
+dios_traefik_web_nodeport: 30080
+dios_traefik_websecure_nodeport: 30443
+dios_etcd_snapshot_retention: 14
+ansible_user: ubuntu
+ansible_become: true

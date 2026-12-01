@@ -1,0 +1,23 @@
+name: Recovery test
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
+permissions: {contents: read}
+
+jobs:
+  structure-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - name: Ensure recovery assets exist
+        run: |
+          set -euo pipefail
+          test -f recovery/runbooks/postgres-restore.md
+          test -f recovery/runbooks/cluster-bootstrap.md
+          test -f recovery/scripts/ensure-postgres-role-secrets.sh
+          bash -n recovery/scripts/ensure-postgres-role-secrets.sh
+          python3 -m unittest discover -s recovery/tests -v
+          echo "Full PostgreSQL restore verification runs against an ephemeral cluster once Barman object-store is configured."

@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: platform-data
+resources:
+  - ../../base
+  - databases/stage-media.yaml
+  - databases/demo-media.yaml
+  - databases/stage-kb.yaml
+  - databases/demo-kb.yaml
+  - databases/stage-iam.yaml
+  - databases/demo-iam.yaml
+  - databases/stage-messenger.yaml
+  - databases/demo-messenger.yaml
+  - databases/temporal.yaml
+  - databases/temporal-visibility.yaml
+  # Enable after sealing Barman object-store credentials:
+  # - backup/scheduled-backup.yaml
+patches:
+  - path: cluster-patch.yaml

@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: platform-security-stage
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: NetworkPolicy
+      name: clamav
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/dios.internal~1environment
+        value: stage

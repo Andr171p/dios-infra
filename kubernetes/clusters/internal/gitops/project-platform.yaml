@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: DIOS platform infrastructure
+  sourceRepos:
+    - https://github.com/Andr171p/dios-infra.git
+    - https://charts.jetstack.io
+    - https://bitnami-labs.github.io/sealed-secrets
+    - https://cloudnative-pg.github.io/charts
+    - https://release.daocloud.io/charts
+    - https://strimzi.io/charts/
+    - https://charts.bitnami.com/bitnami
+    - https://go.temporal.io/helm-charts
+    - https://prometheus-community.github.io/helm-charts
+    - https://grafana.github.io/helm-charts
+  destinations:
+    - namespace: "*"
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

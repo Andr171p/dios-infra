@@ -1,0 +1,11 @@
+# Optional group for read-only Argo CD UI access via Dex/OIDC later.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm-fragment
+  namespace: argocd
+  annotations:
+    dios.internal/note: Merge into argocd-rbac-cm when SSO is enabled.
+data:
+  policy.dios.csv: |
+    g, dios-platform-readonly, role:readonly

@@ -1,0 +1,12 @@
+# Managed by dios-infra ansible role k3s
+node-ip: {{ node_ip }}
+advertise-address: {{ node_ip }}
+cluster-cidr: {{ dios_pod_cidr }}
+service-cidr: {{ dios_service_cidr }}
+cluster-dns: {{ dios_cluster_dns }}
+cluster-init: true
+secrets-encryption: true
+write-kubeconfig-mode: "0600"
+disable:
+  - servicelb
+etcd-snapshot-retention: {{ dios_etcd_snapshot_retention }}

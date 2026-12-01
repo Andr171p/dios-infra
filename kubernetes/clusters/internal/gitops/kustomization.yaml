@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - project-platform.yaml
+  - 00-namespaces.yaml
+  - 20-cert-manager.yaml
+  - 20-networking.yaml
+  - 20-policies.yaml
+  - 20-storage.yaml
+  - 30-cnpg-operator.yaml
+  - 40-mongodb-shared.yaml
+  - 40-postgres-shared.yaml
+  - 40-redis-demo.yaml
+  - 40-redis-stage.yaml
+  - 50-media-contracts.yaml
+  - 50-temporal-namespaces.yaml
+  - 60-clamav-demo.yaml
+  - 60-clamav-stage.yaml
+  - 60-temporal.yaml
+  - 70-alloy.yaml
+  - 70-loki.yaml
+  - 70-prometheus-stack.yaml
+  - 70-tempo.yaml

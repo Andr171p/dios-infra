@@ -1,0 +1,27 @@
+name: Infrastructure plan
+on:
+  pull_request:
+    paths:
+      - "kubernetes/**"
+      - "ansible/**"
+      - ".github/workflows/**"
+permissions: {contents: read, pull-requests: write}
+
+jobs:
+  summarize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Diff summary for reviewers
+        run: |
+          set -euo pipefail
+          base=${{ github.event.pull_request.base.sha }}
+          echo "## Infrastructure change surface" > "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          git diff --name-status "$base"...HEAD -- kubernetes ansible docs recovery | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo "Stateful paths (manual sync recommended): \`postgres\`, \`mongodb\`, \`temporal\`." >> "$GITHUB_STEP_SUMMARY"

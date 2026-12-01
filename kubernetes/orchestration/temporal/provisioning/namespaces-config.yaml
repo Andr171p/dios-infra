@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: temporal-namespaces
+  namespace: platform-workflows
+  labels:
+    dios.internal/component: temporal
+data:
+  namespaces.txt: |
+    stage-media
+    demo-media
+    stage-communications
+    demo-communications
+    stage-ai-chats
+    demo-ai-chats
+  retention: 72h

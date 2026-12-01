@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: redis-demo
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "40"
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/Andr171p/dios-infra.git
+    targetRevision: main
+    path: kubernetes/data/redis/overlays/internal/demo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-data
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true

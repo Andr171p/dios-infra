@@ -1,0 +1,14 @@
+# CloudNativePG operator — https://cloudnative-pg.github.io/charts
+crds:
+  create: true
+config:
+  data:
+    INHERITED_ANNOTATIONS: "dios.internal/*"
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+monitoring:
+  podMonitorEnabled: false

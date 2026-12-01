@@ -1,0 +1,79 @@
+---
+# Apply once after K3s is Ready. Further platform state is owned by Argo CD.
+- name: Bootstrap Argo CD and root App of Apps
+  hosts: k3s_masters
+  gather_facts: false
+  vars:
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    kubectl: /usr/local/lib/dios/bin/kubectl
+    repo_root: "{{ playbook_dir }}/../.."
+    argo_cd_version: v3.6.3
+    argo_cd_install_sha256: 22b404352546b3bd000cd8354de793e8ca748fc8f3b2798cefe397dc4cafef27
+    sealed_secrets_version: v0.41.2
+    sealed_secrets_sha256: 5973b18ef77ae91e464bac62542a12c48844a08da69d80e45a8fc7f0d67fe205
+  tasks:
+    - name: Wait for node Ready
+      ansible.builtin.command: >-
+        {{ kubectl }} --kubeconfig={{ kubeconfig }}
+        wait --for=condition=Ready nodes --all --timeout=180s
+      changed_when: false
+
+    - name: Ensure argocd namespace
+      ansible.builtin.shell: >-
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} create namespace argocd
+        --dry-run=client -o yaml |
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f -
+      register: ns_apply
+      changed_when: "'created' in ns_apply.stdout or 'configured' in ns_apply.stdout"
+
+    - name: Download Argo CD install manifests
+      ansible.builtin.get_url:
+        url: "https://raw.githubusercontent.com/argoproj/argo-cd/{{ argo_cd_version }}/manifests/install.yaml"
+        dest: /tmp/argocd-install.yaml
+        mode: "0644"
+        checksum: "sha256:{{ argo_cd_install_sha256 }}"
+
+    - name: Apply Argo CD
+      ansible.builtin.command: >-
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} apply --server-side
+        -n argocd -f /tmp/argocd-install.yaml
+      register: argo_apply
+      changed_when: "'configured' in argo_apply.stdout or 'created' in argo_apply.stdout"
+
+    - name: Download Sealed Secrets controller
+      ansible.builtin.get_url:
+        url: "https://github.com/bitnami/sealed-secrets/releases/download/{{ sealed_secrets_version }}/controller.yaml"
+        dest: /tmp/sealed-secrets.yaml
+        mode: "0644"
+        checksum: "sha256:{{ sealed_secrets_sha256 }}"
+
+    - name: Apply Sealed Secrets
+      ansible.builtin.command: >-
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} apply --server-side
+        -f /tmp/sealed-secrets.yaml
+      register: sealed_apply
+      changed_when: "'configured' in sealed_apply.stdout or 'created' in sealed_apply.stdout"
+
+    - name: Wait for Argo CD core controllers
+      ansible.builtin.command: >-
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd
+        rollout status {{ item }} --timeout=300s
+      loop:
+        - statefulset/argocd-application-controller
+        - deployment/argocd-repo-server
+        - deployment/argocd-applicationset-controller
+      changed_when: false
+
+    - name: Apply bootstrap helpers
+      ansible.builtin.command: >-
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -k
+        {{ repo_root }}/kubernetes/bootstrap/argocd
+      register: bootstrap_k
+      changed_when: "'configured' in bootstrap_k.stdout or 'created' in bootstrap_k.stdout"
+
+    - name: Apply root App of Apps
+      ansible.builtin.command: >-
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f
+        {{ repo_root }}/kubernetes/clusters/internal/root-application.yaml
+      register: root_app
+      changed_when: "'configured' in root_app.stdout or 'created' in root_app.stdout"

@@ -1,0 +1,19 @@
+# Requires a Barman Cloud ObjectStore secret/plugin configured for the cluster.
+# Until object-store credentials are sealed, this Schedule is a declared intent
+# and may remain Progressing. See docs/DISASTER_RECOVERY.md.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: postgres-shared-daily
+  namespace: platform-data
+  labels:
+    dios.internal/component: postgres
+  annotations:
+    dios.internal/status: pending-object-store
+spec:
+  schedule: "0 2 * * *"
+  backupOwnerReference: self
+  cluster:
+    name: postgres-shared
+  method: barmanObjectStore
+  immediate: false

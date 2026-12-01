@@ -1,0 +1,13 @@
+---
+- name: Create DIOS data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ dios_data_root }}"
+    - "{{ dios_local_path_data }}"
+    - "{{ dios_data_root }}/backups"
+    - "{{ dios_data_root }}/etcd-snapshots"

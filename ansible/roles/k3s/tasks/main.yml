@@ -1,0 +1,87 @@
+---
+- name: Require node_ip
+  ansible.builtin.assert:
+    that:
+      - node_ip is defined
+      - node_ip | length > 0
+    fail_msg: Set node_ip on the host inventory (private IPv4).
+
+- name: Derive cluster DNS (.10 of service CIDR)
+  ansible.builtin.command: >-
+    python3 -c "import ipaddress; print(ipaddress.IPv4Network('{{ dios_service_cidr }}')[10])"
+  register: dns_calc
+  changed_when: false
+
+- name: Set cluster DNS fact
+  ansible.builtin.set_fact:
+    dios_cluster_dns: "{{ dns_calc.stdout | trim }}"
+
+- name: Ensure K3s config directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /etc/rancher/k3s
+    - "{{ dios_k3s_manifests_path }}"
+
+- name: Render K3s server config
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ dios_k3s_config_path }}"
+    mode: "0600"
+  register: k3s_config
+
+- name: Check whether k3s unit exists
+  ansible.builtin.stat:
+    path: /etc/systemd/system/k3s.service
+  register: k3s_unit
+
+- name: Abort if config changed and k3s already installed
+  ansible.builtin.fail:
+    msg: Existing K3s configuration differs; review before changing it.
+  when: k3s_config.changed and k3s_unit.stat.exists
+
+- name: Render Traefik HelmChartConfig for NodePort publish
+  ansible.builtin.template:
+    src: traefik-config.yaml.j2
+    dest: "{{ dios_k3s_manifests_path }}/traefik-config.yaml"
+    mode: "0644"
+
+- name: Download K3s binary
+  ansible.builtin.get_url:
+    url: "https://github.com/k3s-io/k3s/releases/download/v1.37.2%2Bk3s1/k3s"
+    dest: /usr/local/bin/k3s
+    mode: "0755"
+    checksum: "sha256:{{ dios_k3s_binary_sha256 }}"
+  when: not k3s_unit.stat.exists
+
+- name: Download K3s install script
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/k3s-io/k3s/{{ dios_k3s_version }}/install.sh"
+    dest: /tmp/k3s-install.sh
+    mode: "0755"
+    checksum: "sha256:{{ dios_k3s_install_sha256 }}"
+  when: not k3s_unit.stat.exists
+
+- name: Install K3s server
+  ansible.builtin.command: /tmp/k3s-install.sh
+  environment:
+    INSTALL_K3S_SKIP_DOWNLOAD: "true"
+    INSTALL_K3S_SYMLINK: skip
+  when: not k3s_unit.stat.exists
+
+- name: Symlink kubectl helper
+  ansible.builtin.file:
+    src: /usr/local/bin/k3s
+    dest: /usr/local/lib/dios/bin/kubectl
+    state: link
+
+- name: Wait until node is Ready
+  ansible.builtin.command: >
+    /usr/local/lib/dios/bin/kubectl --kubeconfig=/etc/rancher/k3s/k3s.yaml
+    wait --for=condition=Ready nodes --all --timeout=180s
+  register: node_ready
+  changed_when: false
+  retries: 3
+  delay: 10

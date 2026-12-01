@@ -1,0 +1,4 @@
+---
+dios_data_root: /var/lib/dios
+dios_k3s_data_root: /var/lib/rancher/k3s
+dios_local_path_data: /var/lib/dios/local-path

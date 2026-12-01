@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: clamav
+  labels:
+    app.kubernetes.io/name: clamav
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: clamav
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              dios.internal/environment: PLACEHOLDER_ENV
+          podSelector:
+            matchLabels:
+              dios.internal/role: media-ingestion-worker
+      ports:
+        - protocol: TCP
+          port: 3310
+  egress:
+    # Signature updates (freshclam) + DNS
+    - {}

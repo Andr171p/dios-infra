@@ -1,0 +1,12 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: demo-iam
+  namespace: platform-data
+  labels:
+    dios.internal/component: postgres
+spec:
+  name: demo_iam
+  owner: demo_iam_owner
+  cluster:
+    name: postgres-shared

@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: postgres-shared
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "40"
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/Andr171p/dios-infra.git
+    targetRevision: main
+    path: kubernetes/data/postgres/overlays/internal
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-data
+  # Manual sync preferred for the first stateful cutovers.
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

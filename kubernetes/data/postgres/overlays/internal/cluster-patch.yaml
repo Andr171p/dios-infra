@@ -1,0 +1,114 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-shared
+  namespace: platform-data
+spec:
+  instances: 1
+  storage:
+    size: 100Gi
+    storageClass: local-path
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      memory: 4Gi
+  managed:
+    roles:
+      - name: stage_media_owner
+        ensure: present
+        login: true
+        createdb: false
+        passwordSecret:
+          name: role-stage-media-owner
+      - name: stage_media_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-media-app
+      - name: stage_media_migrator
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-media-migrator
+      - name: demo_media_owner
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-media-owner
+      - name: demo_media_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-media-app
+      - name: stage_kb_owner
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-kb-owner
+      - name: stage_kb_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-kb-app
+      - name: demo_kb_owner
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-kb-owner
+      - name: demo_kb_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-kb-app
+      - name: stage_iam_owner
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-iam-owner
+      - name: stage_iam_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-iam-app
+      - name: demo_iam_owner
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-iam-owner
+      - name: demo_iam_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-iam-app
+      - name: stage_messenger_owner
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-messenger-owner
+      - name: stage_messenger_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-stage-messenger-app
+      - name: demo_messenger_owner
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-messenger-owner
+      - name: demo_messenger_app
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-demo-messenger-app
+      - name: temporal
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-temporal
+      - name: temporal_visibility
+        ensure: present
+        login: true
+        passwordSecret:
+          name: role-temporal-visibility

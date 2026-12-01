@@ -1,0 +1,12 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: demo-media
+  namespace: platform-data
+  labels:
+    dios.internal/component: postgres
+spec:
+  name: demo_media
+  owner: demo_media_owner
+  cluster:
+    name: postgres-shared

@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: temporal
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "60"
+spec:
+  project: platform
+  sources:
+    - repoURL: https://go.temporal.io/helm-charts
+      chart: temporal
+      targetRevision: 1.8.0
+      helm:
+        valueFiles:
+          - $values/kubernetes/orchestration/temporal/values.yaml
+          - $values/kubernetes/orchestration/temporal/overlays/internal/values.yaml
+    - repoURL: https://github.com/Andr171p/dios-infra.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-workflows
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true

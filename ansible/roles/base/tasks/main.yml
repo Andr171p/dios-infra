@@ -1,0 +1,20 @@
+---
+- name: Ensure systemd time sync is active
+  systemd:
+    name: systemd-timesyncd
+    enabled: true
+    state: started
+  failed_when: false
+
+- name: Install base packages
+  apt:
+    name: "{{ dios_base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure dios bin directory exists
+  file:
+    path: /usr/local/lib/dios/bin
+    state: directory
+    mode: "0755"

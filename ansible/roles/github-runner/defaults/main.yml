@@ -1,0 +1,5 @@
+---
+dios_github_runner_enabled: false
+dios_github_runner_version: "2.329.0"
+# Populate registration token out of band; never commit it.
+dios_github_runner_repo_url: https://github.com/Andr171p/dios-infra

@@ -1,0 +1,11 @@
+---
+dios_base_packages:
+  - curl
+  - ca-certificates
+  - python3
+  - iproute2
+  - jq
+  - open-iscsi
+  - nfs-common
+  - apt-transport-https
+  - gnupg

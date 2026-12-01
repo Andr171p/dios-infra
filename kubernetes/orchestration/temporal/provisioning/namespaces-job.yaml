@@ -1,0 +1,55 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: temporal-register-namespaces
+  namespace: platform-workflows
+  labels:
+    dios.internal/component: temporal
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: register
+          image: temporalio/admin-tools:1.27.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TEMPORAL_ADDRESS
+              value: temporal-frontend.platform-workflows.svc.cluster.local:7233
+            - name: RETENTION
+              valueFrom:
+                configMapKeyRef:
+                  name: temporal-namespaces
+                  key: retention
+          command:
+            - bash
+            - -ec
+            - |
+              set -euo pipefail
+              mapfile -t namespaces < <(grep -v '^[[:space:]]*$' /config/namespaces.txt)
+              for ns in "${namespaces[@]}"; do
+                if temporal operator namespace describe --namespace "$ns" >/dev/null 2>&1; then
+                  echo "exists $ns"
+                else
+                  temporal operator namespace create --namespace "$ns" --retention "$RETENTION"
+                  echo "created $ns"
+                fi
+              done
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: config
+          configMap:
+            name: temporal-namespaces

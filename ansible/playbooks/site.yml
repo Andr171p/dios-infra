@@ -1,0 +1,9 @@
+---
+- name: DIOS internal host foundation
+  hosts: k3s_masters
+  gather_facts: true
+  roles:
+    - role: base
+    - role: hardening
+    - role: storage
+    - role: k3s

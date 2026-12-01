@@ -1,0 +1,27 @@
+# Shared defaults for Temporal Helm chart 1.x (https://go.temporal.io/helm-charts/).
+server:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  config:
+    persistence:
+      numHistoryShards: 512
+
+web:
+  enabled: true
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  ingress:
+    enabled: false
+
+admintools:
+  enabled: true

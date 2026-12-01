@@ -1,0 +1,32 @@
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.pytest_cache/
+.venv/
+venv/
+
+# Local secrets and kube material
+*.env
+*.pem
+*.dump
+*.pgpass
+kubeconfig*
+*.kubeconfig
+sealed-secrets-key*.json
+*-credentials.yaml
+!**/values.yaml
+
+# Local tool downloads
+/kustomize
+/install_kustomize.sh
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Terraform local state (if used later)
+**/.terraform/
+**/terraform.tfstate*
+**/crash.log
