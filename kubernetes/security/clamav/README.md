@@ -7,7 +7,7 @@ Platform antivirus scanner. Not embedded into Media workers.
 | Stage | `platform-security-stage` | `clamav.platform-security-stage.svc.cluster.local:3310` |
 | Demo | `platform-security-demo` | `clamav.platform-security-demo.svc.cluster.local:3310` |
 
-Image: `docker.io/clamav/clamav:1.4.2`.
+Image: `docker.io/clamav/clamav:1.4.7`.
 
 ## First boot / CDN rate limits
 
