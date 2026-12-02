@@ -7,7 +7,8 @@ metadata:
     app.kubernetes.io/name: mongodb
   annotations:
     argocd.argoproj.io/hook: PostSync
-    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    # BeforeHookCreation replaces a stuck/failing previous hook Job on each sync.
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
   backoffLimit: 20
   ttlSecondsAfterFinished: 300
@@ -34,34 +35,29 @@ spec:
             - |
               set -euo pipefail
               host=mongodb-shared-0.mongodb-shared.platform-data.svc.cluster.local
-              # Never put the raw password into a mongodb:// URL — special chars break parsing.
+              # mongosh builds a URI internally; base64 passwords (+/=) must be encoded.
+              user_enc=$(mongosh --nodb --quiet --eval 'encodeURIComponent(process.env.MONGO_INITDB_ROOT_USERNAME)')
+              pass_enc=$(mongosh --nodb --quiet --eval 'encodeURIComponent(process.env.MONGO_INITDB_ROOT_PASSWORD)')
+              uri="mongodb://${user_enc}:${pass_enc}@${host}:27017/admin"
               for i in $(seq 1 60); do
-                if mongosh --quiet --host "$host" --port 27017 \
-                    -u "$MONGO_INITDB_ROOT_USERNAME" \
-                    -p "$MONGO_INITDB_ROOT_PASSWORD" \
-                    --authenticationDatabase admin \
-                    --eval 'db.runCommand({ ping: 1 })' >/dev/null; then
+                if mongosh --quiet "$uri" --eval 'db.runCommand({ ping: 1 })' >/dev/null; then
                   break
                 fi
                 sleep 5
               done
-              mongosh --quiet --host "$host" --port 27017 \
-                -u "$MONGO_INITDB_ROOT_USERNAME" \
-                -p "$MONGO_INITDB_ROOT_PASSWORD" \
-                --authenticationDatabase admin \
-                --eval '
-                  try {
-                    rs.status();
-                  } catch (e) {
-                    rs.initiate({
-                      _id: "rs0",
-                      members: [{
-                        _id: 0,
-                        host: "mongodb-shared-0.mongodb-shared.platform-data.svc.cluster.local:27017"
-                      }]
-                    });
-                  }
-                '
+              mongosh --quiet "$uri" --eval '
+                try {
+                  rs.status();
+                } catch (e) {
+                  rs.initiate({
+                    _id: "rs0",
+                    members: [{
+                      _id: 0,
+                      host: "mongodb-shared-0.mongodb-shared.platform-data.svc.cluster.local:27017"
+                    }]
+                  });
+                }
+              '
           resources:
             requests:
               cpu: 20m
