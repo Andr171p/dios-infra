@@ -20,7 +20,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: clamav
-          image: clamav/clamav:1.4.2
+          image: clamav/clamav:1.4
           imagePullPolicy: IfNotPresent
           ports:
             - name: clamd
