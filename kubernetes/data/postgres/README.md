@@ -2,7 +2,7 @@
 
 Shared instance `postgres-shared` in `platform-data`.
 
-Pinned image: `ghcr.io/cloudnative-pg/postgresql:17.12` (PostgreSQL 17).
+Pinned image: `ghcr.io/cloudnative-pg/postgresql:17` (PostgreSQL 17).
 
 Endpoint for applications:
 
