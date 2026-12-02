@@ -7,9 +7,9 @@ metadata:
     dios.internal/component: postgres
 spec:
   instances: 1
-  # Rolling major tag; CNPG resolves to a concrete patch (e.g. 17.12).
+  # CNPG operand tags are MM.mm-<type>-<os>, not bare MM.mm.
   # Requires ghcr.io reachability from the node.
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.12
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie
   storage:
     size: 50Gi
     storageClass: local-path

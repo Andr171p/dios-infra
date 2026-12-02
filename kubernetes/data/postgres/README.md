@@ -2,7 +2,7 @@
 
 Shared instance `postgres-shared` in `platform-data`.
 
-Pinned image: `ghcr.io/cloudnative-pg/postgresql:17.12` (PostgreSQL 17). Requires `ghcr.io` from the node.
+Pinned image: `ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie` (PostgreSQL 17). Requires `ghcr.io` from the node. Bare tags like `:17.12` do **not** exist.
 
 If the Cluster stays in `Setting up primary` with PVC `status=initializing`, follow [bootstrap-triage](../../../recovery/runbooks/bootstrap-triage.md) (delete Cluster + PVC, re-sync).
 
