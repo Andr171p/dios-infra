@@ -35,7 +35,7 @@ spec:
     spec:
       containers:
         - name: mongodb
-          image: mongo:7.0.16
+          image: docker.io/library/mongo:7.0.16
           imagePullPolicy: IfNotPresent
           args:
             - "--replSet"
@@ -59,14 +59,19 @@ spec:
                   key: password
           resources:
             requests:
-              cpu: 200m
+              cpu: 100m
               memory: 512Mi
             limits:
-              memory: 2Gi
+              memory: 1536Mi
           readinessProbe:
             exec:
-              command: ["mongosh", "--eval", "db.adminCommand('ping')"]
-            initialDelaySeconds: 10
+              command:
+                - bash
+                - -ec
+                - |
+                  mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" \
+                    --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 })'
+            initialDelaySeconds: 15
             periodSeconds: 15
           livenessProbe:
             tcpSocket:
@@ -81,7 +86,7 @@ spec:
               readOnly: true
       initContainers:
         - name: keyfile-init
-          image: mongo:7.0.16
+          image: docker.io/library/mongo:7.0.16
           securityContext:
             runAsUser: 0
             runAsGroup: 0

@@ -8,7 +8,8 @@ Verified from the internal DIOS host:
 | `quay.io` | yes | Argo CD controller images pull successfully |
 | `public.ecr.aws` (CloudFront blob CDN) | **no** | Timeouts; Argo CD redis upstream image fails here |
 
-`ghcr.io` / `registry.k8s.io` — measure when first needed (CNPG, Traefik, etc.) and extend mirrors only if they fail.
+| `ghcr.io` | required for CNPG | `curl -sI --max-time 20 https://ghcr.io/v2/` — must not hang; needed for Postgres images |
+| `registry.k8s.io` | measure when needed | Traefik/coredns usually already cached by K3s |
 
 ## Policy
 

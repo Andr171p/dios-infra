@@ -7,16 +7,18 @@ metadata:
     dios.internal/component: postgres
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  # Rolling major tag; CNPG resolves to a concrete patch (e.g. 17.12).
+  # Requires ghcr.io reachability from the node.
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12
   storage:
-    size: 100Gi
+    size: 50Gi
     storageClass: local-path
   resources:
     requests:
-      cpu: "1"
-      memory: 2Gi
+      cpu: 500m
+      memory: 1Gi
     limits:
-      memory: 4Gi
+      memory: 2Gi
   monitoring:
     enablePodMonitor: false
   enableSuperuserAccess: false
@@ -24,12 +26,11 @@ spec:
     initdb:
       database: app
       owner: app
-      # Placeholder DB replaced by declarative Database CRs; keep bootstrap minimal.
       postInitApplicationSQL:
         - REVOKE ALL ON SCHEMA public FROM PUBLIC
   postgresql:
     parameters:
-      max_connections: "200"
-      shared_buffers: "512MB"
-      effective_cache_size: "1536MB"
+      max_connections: "150"
+      shared_buffers: "256MB"
+      effective_cache_size: "768MB"
       log_min_duration_statement: "1000"

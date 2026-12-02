@@ -11,3 +11,12 @@ patches:
       - op: replace
         path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/dios.internal~1environment
         value: demo
+  # Keep demo scanner scaled down until stage has seeded signatures once.
+  # ClamAV CDN rate-limits parallel freshclam from the same egress IP.
+  - target:
+      kind: Deployment
+      name: clamav
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 0

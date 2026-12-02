@@ -5,15 +5,16 @@ metadata:
   namespace: platform-data
 spec:
   instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12
   storage:
-    size: 100Gi
+    size: 50Gi
     storageClass: local-path
   resources:
     requests:
-      cpu: "1"
-      memory: 2Gi
+      cpu: 500m
+      memory: 1Gi
     limits:
-      memory: 4Gi
+      memory: 2Gi
   managed:
     roles:
       - name: stage_media_owner

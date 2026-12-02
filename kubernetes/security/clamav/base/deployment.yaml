@@ -20,24 +20,27 @@ spec:
         fsGroup: 1000
       containers:
         - name: clamav
-          image: clamav/clamav:1.4
+          image: docker.io/clamav/clamav:1.4.2
           imagePullPolicy: IfNotPresent
           ports:
             - name: clamd
               containerPort: 3310
           env:
+            # Official image runs freshclam on start. CDN rate-limits aggressive hosts.
             - name: CLAMD_STARTUP_TIMEOUT
               value: "1800"
+            - name: FRESHCLAM_CHECKS
+              value: "1"
           resources:
             requests:
-              cpu: 250m
-              memory: 2Gi
+              cpu: 100m
+              memory: 1Gi
             limits:
-              memory: 3Gi
+              memory: 2Gi
           startupProbe:
             tcpSocket:
               port: clamd
-            failureThreshold: 60
+            failureThreshold: 90
             periodSeconds: 10
           readinessProbe:
             tcpSocket:
