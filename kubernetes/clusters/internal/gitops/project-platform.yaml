@@ -9,6 +9,7 @@ spec:
   description: DIOS platform infrastructure
   sourceRepos:
     - https://github.com/Andr171p/dios-infra.git
+    - https://github.com/Andr171p/dios-deployments.git
     - https://charts.jetstack.io
     - https://bitnami-labs.github.io/sealed-secrets
     - https://cloudnative-pg.github.io/charts

@@ -21,3 +21,4 @@ resources:
   - 70-loki.yaml
   - 70-prometheus-stack.yaml
   - 70-tempo.yaml
+  - 80-dios-deployments-bootstrap.yaml
