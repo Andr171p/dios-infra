@@ -1,17 +1,20 @@
 # Runbook · trust DIOS internal CA (Stage / Demo TLS)
 
-Services on the internal cluster serve HTTPS with certificates issued by
-`ClusterIssuer/dios-internal-ca`. Clients in the LAN must trust that CA and
-resolve the service hostnames (DNS or hosts file).
+Services on the internal cluster can serve HTTPS with certificates from
+`ClusterIssuer/dios-internal-ca`. Prefer HTTP + sslip.io first (see
+`dios-deployments/docs/ADDRESSING.md`); enable TLS in env `defaults.yaml` when
+clients trust this CA.
 
 ## Canonical URLs
 
 | Env | Example |
 | --- | --- |
-| Stage Media | `https://media.stage.dios.internal:30443/docs` |
-| Demo Media | `https://media.demo.dios.internal:30443/docs` |
+| Stage Media | `https://media.stage.10.1.50.109.sslip.io/docs` |
+| Demo Media | `https://media.demo.10.1.50.109.sslip.io/docs` |
 
-Traefik websecure NodePort is **30443** (HTTP remains on **30080**).
+Traefik should listen on **80/443** (K3s ServiceLB). If the Service is still
+NodePort-only, apply the Traefik HelmChartConfig from the k3s Ansible role
+(or the one-shot snippet in ADDRESSING.md).
 
 ## 1. Export the CA (from srv-ai01)
 
@@ -24,49 +27,44 @@ $K -n cert-manager get certificate dios-internal-ca
 $K -n cert-manager get secret dios-internal-ca \
   -o jsonpath='{.data.ca\.crt}' | base64 -d > dios-internal-ca.crt
 
-# sanity
 openssl x509 -in dios-internal-ca.crt -noout -subject -issuer -dates
 ```
 
-Copy `dios-internal-ca.crt` to the RDP workstation (scp, shared folder, etc.).
+Copy `dios-internal-ca.crt` to the workstation.
 
-## 2. Trust the CA on Windows (RDP PC)
+## 2. Trust the CA on Windows
 
 1. Double-click `dios-internal-ca.crt` → **Install Certificate**.
-2. Store location: **Local Machine** (needs admin) or Current User.
-3. Place all certificates in: **Trusted Root Certification Authorities**.
+2. Store location: **Local Machine** (admin) or Current User.
+3. Place in: **Trusted Root Certification Authorities**.
 4. Restart the browser.
-
-PowerShell (admin):
 
 ```powershell
 Import-Certificate -FilePath .\dios-internal-ca.crt `
   -CertStoreLocation Cert:\LocalMachine\Root
 ```
 
-## 3. Name resolution (until internal DNS exists)
+## 3. Name resolution
 
-On the same Windows host, edit
-`C:\Windows\System32\drivers\etc\hosts`:
+sslip.io resolves `*.10.1.50.109.sslip.io` → `10.1.50.109` — no hosts file.
+If corp DNS blocks it, use the hosts fallback:
 
 ```text
-10.1.50.109  media.stage.dios.internal
-10.1.50.109  media.demo.dios.internal
+10.1.50.109  media.stage.10.1.50.109.sslip.io
 ```
 
 ## 4. Verify
 
 ```powershell
-curl.exe -vk https://media.stage.dios.internal:30443/docs
-# after CA trust, omit -k:
-curl.exe -v https://media.stage.dios.internal:30443/docs
+curl.exe -vk https://media.stage.10.1.50.109.sslip.io/docs
+# after CA trust:
+curl.exe -v https://media.stage.10.1.50.109.sslip.io/docs
 ```
 
-Browser: `https://media.stage.dios.internal:30443/docs` — no certificate warning.
+## Rollout order
 
-## Rollout order (first time)
-
-1. Merge/push `dios-infra` (App `internal-ca` wave 25); wait Certificate Ready.
-2. Merge/push `dios-deployments` Media Ingress TLS; wait Secret `media-tls`.
-3. Import CA + hosts on clients.
-4. Only then enable product auto-promote (`DEPLOYMENT_TOKEN` / Media CI promote job).
+1. HTTP swagger via sslip.io works.
+2. Merge/push `dios-infra` internal-ca; Certificate Ready.
+3. Flip `ingress.tls.enabled: true` in env defaults; wait for `*-tls` Secrets.
+4. Import CA on clients.
+5. Then enable product auto-promote.

@@ -11,10 +11,11 @@ spec:
           enabled: false
     additionalArguments:
       - "--providers.kubernetesingress.ingressendpoint.ip={{ node_ip }}"
+    # ServiceLB publishes host :80 / :443 — sslip.io URLs need no NodePort suffix.
     service:
-      type: NodePort
+      type: LoadBalancer
     ports:
       web:
-        nodePort: {{ dios_traefik_web_nodeport }}
+        exposedPort: 80
       websecure:
-        nodePort: {{ dios_traefik_websecure_nodeport }}
+        exposedPort: 443

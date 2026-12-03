@@ -36,9 +36,9 @@
     executable: /bin/bash
   changed_when: false
 
-- name: Reminder — restrict Kubernetes API and NodePorts at the host firewall
+- name: Reminder — restrict Kubernetes API and Traefik at the host firewall
   ansible.builtin.debug:
     msg: >-
-      Limit 6443/TCP to admin networks and NodePorts
-      {{ dios_traefik_web_nodeport }}/{{ dios_traefik_websecure_nodeport }}
-      to the internal reverse proxy. Do not expose databases or brokers.
+      Limit 6443/TCP to admin networks and Traefik 80/443 (ServiceLB; legacy
+      NodePorts {{ dios_traefik_web_nodeport }}/{{ dios_traefik_websecure_nodeport }}
+      if still in use) to the LAN. Do not expose databases or brokers.
