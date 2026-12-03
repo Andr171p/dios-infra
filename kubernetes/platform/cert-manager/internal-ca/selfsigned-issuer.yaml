@@ -1,0 +1,9 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: selfsigned-bootstrap
+  namespace: cert-manager
+  labels:
+    dios.internal/component: internal-ca
+spec:
+  selfSigned: {}

@@ -1,0 +1,20 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dios-internal-ca
+  namespace: cert-manager
+  labels:
+    dios.internal/component: internal-ca
+spec:
+  isCA: true
+  commonName: DIOS Internal CA
+  secretName: dios-internal-ca
+  duration: 87600h # 10 years
+  renewBefore: 720h # 30 days
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: Issuer
+    group: cert-manager.io

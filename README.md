@@ -28,6 +28,7 @@ GitHub/GHCR credentials, the root App of Apps, then verifies Applications
 
 - Secrets: [`bootstrap/README.md`](bootstrap/README.md)
 - Wipe + first run: [`recovery/runbooks/internal-wipe.md`](recovery/runbooks/internal-wipe.md)
+- Internal HTTPS trust: [`recovery/runbooks/internal-tls-trust.md`](recovery/runbooks/internal-tls-trust.md)
 - Ansible details: [`ansible/README.md`](ansible/README.md)
 
 Argo CD then reconciles platform → operators → data → temporal/clamav →
@@ -47,6 +48,7 @@ Detailed design: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Metrics / logs / traces | kube-prometheus-stack, Loki, Alloy, Tempo |
 | Secrets | Sealed Secrets |
 | Ingress | Traefik (K3s) + cert-manager |
+| Internal TLS | Private CA `ClusterIssuer/dios-internal-ca` ([trust runbook](recovery/runbooks/internal-tls-trust.md)) |
 
 ## Contributing
 

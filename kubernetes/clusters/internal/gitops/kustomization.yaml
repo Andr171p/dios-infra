@@ -7,6 +7,7 @@ resources:
   - 20-networking.yaml
   - 20-policies.yaml
   - 20-storage.yaml
+  - 25-internal-ca.yaml
   - 30-cnpg-operator.yaml
   - 40-mongodb-shared.yaml
   - 40-postgres-shared.yaml
