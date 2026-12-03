@@ -1,0 +1,16 @@
+---
+bootstrap_ghcr_namespaces:
+  - dios-stage
+  - dios-demo
+  - platform-data
+  - platform-workflows
+  - platform-security-stage
+  - platform-security-demo
+  - observability
+  - argocd
+
+bootstrap_repo_secret_name: repo-dios-git
+bootstrap_ghcr_secret_name: ghcr-readonly
+
+# When true, ensure platform-data CNPG role password Secrets exist.
+bootstrap_ensure_postgres_role_secrets: true

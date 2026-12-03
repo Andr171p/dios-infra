@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-product-grants
+  namespace: platform-data
+  labels:
+    dios.internal/component: postgres
+data:
+  apply-grants.sh: |
+    #!/usr/bin/env bash
+    # Idempotent schema grants after REVOKE ALL ON SCHEMA public FROM PUBLIC.
+    set -euo pipefail
+    export PGHOST="${PGHOST:-postgres-shared-rw}"
+    export PGPORT="${PGPORT:-5432}"
+    export PGSSLMODE="${PGSSLMODE:-require}"
+
+    apply_media() {
+      local env="$1"
+      local db="${env}_media"
+      local owner="${env}_media_owner"
+      local app="${env}_media_app"
+      local migrator="${env}_media_migrator"
+      local owner_secret="role-${env}-media-owner"
+      local password
+      password="$(cat "/secrets/${owner_secret}/password")"
+      echo "grants: ${db}"
+      PGPASSWORD="${password}" psql -v ON_ERROR_STOP=1 -U "${owner}" -d "${db}" <<SQL
+    GRANT USAGE, CREATE ON SCHEMA public TO ${migrator};
+    GRANT USAGE ON SCHEMA public TO ${app};
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrator} IN SCHEMA public
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${app};
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrator} IN SCHEMA public
+      GRANT USAGE, SELECT ON SEQUENCES TO ${app};
+    SQL
+    }
+
+    apply_app_owner_db() {
+      local env="$1"
+      local product="$2"
+      local db="${env}_${product}"
+      local owner="${env}_${product}_owner"
+      local app="${env}_${product}_app"
+      local owner_secret="role-${env}-${product}-owner"
+      local password
+      password="$(cat "/secrets/${owner_secret}/password")"
+      echo "grants: ${db}"
+      PGPASSWORD="${password}" psql -v ON_ERROR_STOP=1 -U "${owner}" -d "${db}" <<SQL
+    GRANT USAGE, CREATE ON SCHEMA public TO ${app};
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${app} IN SCHEMA public
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${app};
+    ALTER DEFAULT PRIVILEGES FOR ROLE ${app} IN SCHEMA public
+      GRANT USAGE, SELECT ON SEQUENCES TO ${app};
+    SQL
+    }
+
+    for env in stage demo; do
+      apply_media "${env}"
+      apply_app_owner_db "${env}" kb
+      apply_app_owner_db "${env}" iam
+      apply_app_owner_db "${env}" messenger
+    done
+    echo "grants: done"

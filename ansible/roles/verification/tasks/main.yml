@@ -1,0 +1,114 @@
+---
+- name: Resolve required Applications list
+  tags: [status, verify]
+  ansible.builtin.set_fact:
+    verification_apps_effective: >-
+      {{ verification_required_apps
+         if (verification_require_media | default(true) | bool)
+         else (verification_required_apps | reject('equalto', 'stage-media') | list) }}
+
+- name: Collect Application health snapshot
+  tags: [status, verify]
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd get applications \
+      -o custom-columns=NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status \
+      --no-headers
+  register: app_status
+  changed_when: false
+  args:
+    executable: /bin/bash
+
+- name: Show Application status
+  tags: [status, verify]
+  ansible.builtin.debug:
+    msg: "{{ app_status.stdout_lines }}"
+
+- name: Verify required Applications are Healthy
+  tags: [verify]
+  ansible.builtin.shell: |
+    set -euo pipefail
+    app="{{ item }}"
+    deadline=$((SECONDS + {{ verification_timeout_seconds }}))
+    while true; do
+      health="$({{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd get application "$app" \
+        -o jsonpath='{.status.health.status}' 2>/dev/null || echo missing)"
+      sync="$({{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd get application "$app" \
+        -o jsonpath='{.status.sync.status}' 2>/dev/null || echo missing)"
+      echo "$(date -u +%H:%M:%S) $app health=$health sync=$sync"
+      if [ "$health" = "Healthy" ]; then
+        exit 0
+      fi
+      if [ "$SECONDS" -ge "$deadline" ]; then
+        echo "timeout waiting for $app Healthy (last health=$health sync=$sync)" >&2
+        exit 1
+      fi
+      sleep {{ verification_poll_seconds }}
+    done
+  loop: "{{ verification_apps_effective }}"
+  register: verify_apps
+  changed_when: false
+  args:
+    executable: /bin/bash
+
+- name: Stage Media migrate wait helpers
+  tags: [verify]
+  when: verification_require_media | default(true) | bool
+  block:
+    - name: Ensure verify helper directory
+      ansible.builtin.file:
+        path: /tmp/dios-verify
+        state: directory
+        mode: "0755"
+
+    - name: Install migrate wait helpers
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/tmp/dios-verify/{{ item }}"
+        mode: "0755"
+      loop:
+        - wait-media-migrate.sh
+        - latest-migrate-status.py
+
+    - name: Smoke — Media migrate Job Completed
+      ansible.builtin.command: /tmp/dios-verify/wait-media-migrate.sh
+      environment:
+        KUBECTL: "{{ kubectl }}"
+        KUBECONFIG: "{{ kubeconfig }}"
+        MEDIA_NAMESPACE: "{{ verification_media_namespace }}"
+        TIMEOUT_SECONDS: "{{ verification_timeout_seconds }}"
+        POLL_SECONDS: "{{ verification_poll_seconds }}"
+      register: verify_migrate
+      changed_when: false
+
+- name: Smoke — Media Deployments Ready
+  tags: [verify]
+  when: verification_require_media | default(true) | bool
+  ansible.builtin.shell: |
+    set -euo pipefail
+    dep="{{ item }}"
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n {{ verification_media_namespace }} \
+      rollout status "deployment/${dep}" --timeout={{ verification_timeout_seconds }}s
+  loop: "{{ verification_media_ready_deployments }}"
+  register: verify_rollout
+  changed_when: false
+  failed_when: false
+
+- name: Fail when a Media Deployment is missing or not Ready
+  tags: [verify]
+  when:
+    - verification_require_media | default(true) | bool
+    - item.rc is defined
+    - item.rc != 0
+  ansible.builtin.fail:
+    msg: "Media deployment not Ready: {{ item.item }} (rc={{ item.rc }})"
+  loop: "{{ verify_rollout.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item | default('n/a') }}"
+
+- name: Bootstrap verification report
+  tags: [status, verify]
+  ansible.builtin.debug:
+    msg: |
+      DIOS verification {{ 'OK (infra + Media)' if (verification_require_media | default(true) | bool) else 'OK (infra only; Media skipped)' }}
+      Applications checked: {{ verification_apps_effective | join(', ') }}

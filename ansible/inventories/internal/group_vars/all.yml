@@ -22,3 +22,36 @@ dios_registry_mirrors:
       - https://registry-1.docker.io
     rewrite:
       "^docker/library/(.*)": "library/$1"
+
+dios:
+  cluster_name: dios-internal
+  domain: dios.internal
+  environments:
+    - stage
+    - demo
+  repositories:
+    infrastructure: https://github.com/Andr171p/dios-infra.git
+    deployments: https://github.com/Andr171p/dios-deployments.git
+  github:
+    owner: Andr171p
+  registry:
+    host: ghcr.io
+    organization: andr171p
+  storage:
+    data_path: /srv/dios/data
+    backup_path: /srv/dios/backups
+  kubernetes:
+    distribution: k3s
+    secrets_encryption: true
+  argocd:
+    namespace: argocd
+    hostname: argocd.dios.internal
+  sealed_secrets:
+    # Controller from upstream bitnami install lands in kube-system.
+    namespace: kube-system
+    controller_name: sealed-secrets-controller
+    backup_dir: /var/lib/dios/backups/sealed-secrets
+
+# Shared kubectl helpers for gitops roles
+kubeconfig: /etc/rancher/k3s/k3s.yaml
+kubectl: /usr/local/lib/dios/bin/kubectl

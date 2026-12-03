@@ -1,0 +1,34 @@
+---
+- name: Assert bootstrap vault secrets are present
+  ansible.builtin.assert:
+    that:
+      - bootstrap_secrets is defined
+      - bootstrap_secrets.ghcr is defined
+      - bootstrap_secrets.ghcr.username | default('') | length > 0
+      - bootstrap_secrets.ghcr.token | default('') | length > 0
+      - >
+          (bootstrap_secrets.github.token | default('') | length > 0)
+          or
+          (
+            (bootstrap_secrets.github.app_id | default('') | length > 0)
+            and (bootstrap_secrets.github.installation_id | default('') | length > 0)
+            and (bootstrap_secrets.github.private_key | default('') | length > 0)
+          )
+    fail_msg: >-
+      Missing bootstrap_secrets in vault (bootstrap.enc.yml).
+      See ansible/inventories/internal/group_vars/bootstrap.secrets.yml.example
+
+- name: Assert repo URLs are configured
+  ansible.builtin.assert:
+    that:
+      - dios.repositories.infrastructure | length > 0
+      - dios.repositories.deployments | length > 0
+      - dios.registry.host | length > 0
+      - dios.registry.organization | length > 0
+    fail_msg: dios.repositories / dios.registry must be set in group_vars
+
+- name: Check kubectl helper path parent
+  ansible.builtin.file:
+    path: /usr/local/lib/dios/bin
+    state: directory
+    mode: "0755"

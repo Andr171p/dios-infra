@@ -1,0 +1,43 @@
+---
+# Single entry playbook for DIOS Platform bootstrap (idempotent).
+- name: Bootstrap DIOS Platform
+  hosts: k3s_masters
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    kubectl: /usr/local/lib/dios/bin/kubectl
+    repo_root: "{{ playbook_dir }}/../.."
+  vars_files:
+    - "{{ inventory_dir }}/group_vars/bootstrap.enc.yml"
+  roles:
+    - role: preflight
+      tags: [preflight]
+
+    - role: base
+      tags: [system]
+
+    - role: hardening
+      tags: [system, security]
+
+    - role: storage
+      tags: [storage]
+
+    - role: k3s
+      tags: [kubernetes]
+
+    - role: argocd
+      tags: [gitops, argocd]
+
+    - role: bootstrap_credentials
+      tags: [credentials]
+
+    - role: sealed_secrets_keys
+      tags: [credentials, security]
+
+    - role: gitops
+      tags: [gitops]
+
+    - role: verification
+      tags: [verify]

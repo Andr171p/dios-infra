@@ -1,0 +1,9 @@
+---
+argo_cd_version: v3.6.3
+argo_cd_install_sha256: 22b404352546b3bd000cd8354de793e8ca748fc8f3b2798cefe397dc4cafef27
+sealed_secrets_version: v0.41.2
+sealed_secrets_sha256: 5973b18ef77ae91e464bac62542a12c48844a08da69d80e45a8fc7f0d67fe205
+# Upstream install.yaml uses public.ecr.aws/docker/library/redis.
+argo_cd_redis_image: docker.io/library/redis
+argo_cd_redis_tag: "8.10.1-alpine"
+argo_cd_namespace: argocd

@@ -1,0 +1,20 @@
+---
+verification_timeout_seconds: 1800
+verification_poll_seconds: 20
+# Set false for the seal gap after a wipe (infra only), then re-run make verify.
+verification_require_media: true
+
+# Applications that must be Healthy for a green bootstrap.
+verification_required_apps:
+  - platform-namespaces
+  - cnpg-operator
+  - postgres-shared
+  - dios-deployments-bootstrap
+  - stage-media
+
+verification_media_namespace: dios-stage
+verification_media_migrate_label: app.kubernetes.io/name=media
+verification_media_ready_deployments:
+  - media-api
+  - media-worker
+  - media-outbox

@@ -27,7 +27,11 @@ $K patch application postgres-shared -n argocd --type merge \
 # Or: argocd app sync postgres-shared --core  (context namespace=argocd)
 ```
 
-Requires **ghcr.io** reachable for `ghcr.io/cloudnative-pg/postgresql:17.12`.
+Requires **ghcr.io** reachable for `ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie`
+(pull secret `ghcr-readonly` is created by `./bootstrap.sh internal`).
+
+Prefer wipe + bootstrap on the training node over repeated manual PVC deletes:
+[`internal-wipe.md`](internal-wipe.md).
 
 ```bash
 curl -sI --max-time 20 https://ghcr.io/v2/ | head -n1

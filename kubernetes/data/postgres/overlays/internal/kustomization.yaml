@@ -13,6 +13,8 @@ resources:
   - databases/demo-messenger.yaml
   - databases/temporal.yaml
   - databases/temporal-visibility.yaml
+  - provisioning/grants-configmap.yaml
+  - provisioning/grants-job.yaml
   # Enable after sealing Barman object-store credentials:
   # - backup/scheduled-backup.yaml
 patches:

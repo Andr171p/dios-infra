@@ -1,0 +1,7 @@
+---
+sealed_secrets_controller_namespace: "{{ dios.sealed_secrets.namespace | default('kube-system') }}"
+sealed_secrets_backup_dir: "{{ dios.sealed_secrets.backup_dir | default('/var/lib/dios/backups/sealed-secrets') }}"
+# Label used by the controller for active sealing keys
+sealed_secrets_key_label: "sealedsecrets.bitnami.com/sealed-secrets-key"
+# Path under dios-deployments (relative clone check optional)
+sealed_secrets_git_marker_glob: "environments/**/secrets.yaml"

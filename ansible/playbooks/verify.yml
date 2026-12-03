@@ -1,0 +1,14 @@
+---
+- name: Verify DIOS Platform
+  hosts: k3s_masters
+  become: true
+  gather_facts: false
+  vars:
+    kubeconfig: /etc/rancher/k3s/k3s.yaml
+    kubectl: /usr/local/lib/dios/bin/kubectl
+    repo_root: "{{ playbook_dir }}/../.."
+  vars_files:
+    - "{{ inventory_dir }}/group_vars/bootstrap.enc.yml"
+  roles:
+    - role: verification
+      tags: [status, verify]

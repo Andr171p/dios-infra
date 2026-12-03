@@ -9,7 +9,10 @@ spec:
   instances: 1
   # CNPG operand tags are MM.mm-<type>-<os>, not bare MM.mm.
   # Requires ghcr.io reachability from the node.
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie
+  # Media (and future services) require PostgreSQL 18+ for native uuidv7().
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+  imagePullSecrets:
+    - name: ghcr-readonly
   storage:
     size: 50Gi
     storageClass: local-path

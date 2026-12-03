@@ -1,6 +1,7 @@
 # Argo CD bootstrap
 
-Installed once by Ansible (`playbooks/bootstrap-gitops.yml`) from the pinned upstream `install.yaml`.
+Installed once by Ansible (`playbooks/bootstrap.yml` role `argocd`, or legacy
+`playbooks/bootstrap-gitops.yml`) from the pinned upstream `install.yaml`.
 
 Pinned version: **Argo CD v3.6.3**.
 

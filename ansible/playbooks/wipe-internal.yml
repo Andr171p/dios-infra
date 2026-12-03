@@ -1,0 +1,21 @@
+---
+# Tagged destructive wipe for the internal training cluster only.
+# Usage:
+#   DIOS_CONFIRM_WIPE=internal ansible-playbook -i inventories/internal/hosts.yml \
+#     playbooks/wipe-internal.yml --tags wipe
+- name: Wipe internal training K3s
+  hosts: k3s_masters
+  become: true
+  gather_facts: false
+  tags: [wipe]
+  tasks:
+    - name: Require explicit confirmation env on controller
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'DIOS_CONFIRM_WIPE') == 'internal'
+        fail_msg: Set DIOS_CONFIRM_WIPE=internal in the environment to run wipe.
+
+    - name: Run wipe script
+      ansible.builtin.command: "{{ playbook_dir }}/../../recovery/scripts/wipe-internal-k3s.sh"
+      environment:
+        DIOS_CONFIRM_WIPE: internal

@@ -14,7 +14,10 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: platform-data
-  # Manual sync preferred for the first stateful cutovers.
   syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
     syncOptions:
       - ServerSideApply=true
+      - CreateNamespace=false

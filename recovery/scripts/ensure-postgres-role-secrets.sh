@@ -11,6 +11,7 @@ roles=(
   role-stage-media-migrator:stage_media_migrator
   role-demo-media-owner:demo_media_owner
   role-demo-media-app:demo_media_app
+  role-demo-media-migrator:demo_media_migrator
   role-stage-kb-owner:stage_kb_owner
   role-stage-kb-app:stage_kb_app
   role-demo-kb-owner:demo_kb_owner
@@ -27,7 +28,9 @@ roles=(
   role-temporal-visibility:temporal_visibility
 )
 
-$kubectl get ns "$ns" >/dev/null
+if ! $kubectl get ns "$ns" >/dev/null 2>&1; then
+  $kubectl create namespace "$ns"
+fi
 for entry in "${roles[@]}"; do
   name=${entry%%:*}
   username=${entry##*:}

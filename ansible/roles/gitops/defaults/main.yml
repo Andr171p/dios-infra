@@ -1,0 +1,9 @@
+---
+gitops_root_application: "{{ repo_root }}/kubernetes/clusters/internal/root-application.yaml"
+gitops_wait_timeout_seconds: 1200
+# Core apps that must become Healthy/Synced before verification softens to Media.
+gitops_required_apps:
+  - platform-namespaces
+  - cnpg-operator
+  - postgres-shared
+  - dios-deployments-bootstrap

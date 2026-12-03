@@ -1,0 +1,94 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-product-grants
+  namespace: platform-data
+  labels:
+    dios.internal/component: postgres
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        dios.internal/component: postgres
+        app.kubernetes.io/name: postgres-product-grants
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: grants
+          image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "/scripts/apply-grants.sh"]
+          env:
+            - name: PGHOST
+              value: postgres-shared-rw.platform-data.svc.cluster.local
+            - name: PGPORT
+              value: "5432"
+            - name: PGSSLMODE
+              value: require
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: secrets
+              mountPath: /secrets
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+      volumes:
+        - name: scripts
+          configMap:
+            name: postgres-product-grants
+            defaultMode: 0755
+        - name: secrets
+          projected:
+            sources:
+              - secret:
+                  name: role-stage-media-owner
+                  items:
+                    - key: password
+                      path: role-stage-media-owner/password
+              - secret:
+                  name: role-demo-media-owner
+                  items:
+                    - key: password
+                      path: role-demo-media-owner/password
+              - secret:
+                  name: role-stage-kb-owner
+                  items:
+                    - key: password
+                      path: role-stage-kb-owner/password
+              - secret:
+                  name: role-demo-kb-owner
+                  items:
+                    - key: password
+                      path: role-demo-kb-owner/password
+              - secret:
+                  name: role-stage-iam-owner
+                  items:
+                    - key: password
+                      path: role-stage-iam-owner/password
+              - secret:
+                  name: role-demo-iam-owner
+                  items:
+                    - key: password
+                      path: role-demo-iam-owner/password
+              - secret:
+                  name: role-stage-messenger-owner
+                  items:
+                    - key: password
+                      path: role-stage-messenger-owner/password
+              - secret:
+                  name: role-demo-messenger-owner
+                  items:
+                    - key: password
+                      path: role-demo-messenger-owner/password

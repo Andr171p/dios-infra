@@ -1,0 +1,106 @@
+---
+- name: Ensure sealed-secrets backup directory
+  ansible.builtin.file:
+    path: "{{ sealed_secrets_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Discover sealing keys already in the cluster
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }}
+    -n {{ sealed_secrets_controller_namespace }}
+    get secrets -l {{ sealed_secrets_key_label }}=active
+    -o jsonpath={.items[*].metadata.name}
+  register: sealed_active_keys
+  changed_when: false
+  failed_when: false
+
+- name: List recovery key backups
+  ansible.builtin.find:
+    paths: "{{ sealed_secrets_backup_dir }}"
+    patterns: "*.yaml"
+  register: sealed_backups
+
+- name: Check whether SealedSecret manifests exist in this repo checkout
+  ansible.builtin.shell: |
+    set -euo pipefail
+    if [ -d "{{ repo_root }}/../dios-deployments" ]; then
+      if grep -R --include='*.yaml' -l 'kind: SealedSecret' \
+        "{{ repo_root }}/../dios-deployments/environments" 2>/dev/null | head -n1; then
+        echo FOUND
+      else
+        echo NONE
+      fi
+    else
+      # Deployments repo not adjacent; assume SealedSecrets may exist remotely.
+      echo UNKNOWN
+    fi
+  register: sealed_in_git
+  changed_when: false
+  args:
+    executable: /bin/bash
+
+- name: Fail hard when Git has SealedSecrets but cluster has no keys and no backup
+  when:
+    - (sealed_active_keys.stdout | default('') | trim | length) == 0
+    - sealed_backups.matched | default(0) == 0
+    - sealed_in_git.stdout | trim == 'FOUND'
+  ansible.builtin.fail:
+    msg: >-
+      SealedSecret manifests exist in dios-deployments but this cluster has no
+      sealing keys and no recovery backup under {{ sealed_secrets_backup_dir }}.
+      Restore the key backup before bootstrap, or wipe and re-seal all secrets.
+
+- name: Import sealing keys from backup when cluster has none
+  when:
+    - (sealed_active_keys.stdout | default('') | trim | length) == 0
+    - sealed_backups.matched | default(0) > 0
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f {{ item.path }}
+  loop: "{{ sealed_backups.files }}"
+  register: sealed_import
+  changed_when: "'created' in sealed_import.stdout or 'configured' in sealed_import.stdout"
+
+- name: Restart sealed-secrets controller after key import
+  when: sealed_import is changed
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n {{ sealed_secrets_controller_namespace }}
+    rollout restart deployment/sealed-secrets-controller
+  changed_when: true
+
+- name: Wait for sealing key after import or fresh install
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }}
+    -n {{ sealed_secrets_controller_namespace }}
+    get secrets -l {{ sealed_secrets_key_label }}=active
+    -o jsonpath={.items[0].metadata.name}
+  register: sealed_key_name
+  until: sealed_key_name.stdout | length > 0
+  retries: 30
+  delay: 5
+  changed_when: false
+
+- name: Check whether a recovery backup already exists for the active key
+  ansible.builtin.stat:
+    path: "{{ sealed_secrets_backup_dir }}/{{ sealed_key_name.stdout }}.yaml"
+  register: sealed_backup_stat
+
+- name: Persist recovery bundle for active sealing key
+  when: not sealed_backup_stat.stat.exists
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} \
+      -n {{ sealed_secrets_controller_namespace }} \
+      get secret {{ sealed_key_name.stdout }} -o yaml \
+      > "{{ sealed_secrets_backup_dir }}/{{ sealed_key_name.stdout }}.yaml"
+    chmod 600 "{{ sealed_secrets_backup_dir }}/{{ sealed_key_name.stdout }}.yaml"
+  args:
+    executable: /bin/bash
+
+- name: Note sealing key location
+  ansible.builtin.debug:
+    msg: >-
+      Sealed Secrets active key={{ sealed_key_name.stdout }};
+      recovery backup dir={{ sealed_secrets_backup_dir }}

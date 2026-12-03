@@ -1,0 +1,158 @@
+---
+- name: Wait for node Ready
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }}
+    wait --for=condition=Ready nodes --all --timeout=180s
+  changed_when: false
+
+- name: Check whether Argo CD is already installed
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }}
+    -n {{ argo_cd_namespace }} get deploy argocd-repo-server -o name
+  register: argo_deploy
+  changed_when: false
+  failed_when: false
+
+- name: Ensure argocd namespace
+  ansible.builtin.shell: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} create namespace {{ argo_cd_namespace }}
+    --dry-run=client -o yaml |
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f -
+  register: ns_apply
+  changed_when: "'created' in ns_apply.stdout or 'configured' in ns_apply.stdout"
+
+- name: Prepare Argo CD bootstrap directory
+  ansible.builtin.file:
+    path: /tmp/argocd-bootstrap
+    state: directory
+    mode: "0755"
+  when: argo_deploy.rc != 0
+
+- name: Download Argo CD install manifests
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/argoproj/argo-cd/{{ argo_cd_version }}/manifests/install.yaml"
+    dest: /tmp/argocd-bootstrap/install.yaml
+    mode: "0644"
+    checksum: "sha256:{{ argo_cd_install_sha256 }}"
+  when: argo_deploy.rc != 0
+
+- name: Render kustomization with pinned redis image rewrite
+  ansible.builtin.copy:
+    dest: /tmp/argocd-bootstrap/kustomization.yaml
+    mode: "0644"
+    content: |
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      namespace: {{ argo_cd_namespace }}
+      resources:
+        - install.yaml
+      images:
+        - name: public.ecr.aws/docker/library/redis
+          newName: {{ argo_cd_redis_image }}
+          newTag: "{{ argo_cd_redis_tag }}"
+  when: argo_deploy.rc != 0
+
+- name: Apply Argo CD via kustomize
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} apply --server-side
+    -k /tmp/argocd-bootstrap
+  register: argo_apply
+  changed_when: "'configured' in argo_apply.stdout or 'created' in argo_apply.stdout"
+  when: argo_deploy.rc != 0
+
+- name: Check whether Sealed Secrets controller exists
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }}
+    -n kube-system get deploy sealed-secrets-controller -o name
+  register: sealed_deploy
+  changed_when: false
+  failed_when: false
+
+- name: Download Sealed Secrets controller
+  ansible.builtin.get_url:
+    url: "https://github.com/bitnami/sealed-secrets/releases/download/{{ sealed_secrets_version }}/controller.yaml"
+    dest: /tmp/sealed-secrets.yaml
+    mode: "0644"
+    checksum: "sha256:{{ sealed_secrets_sha256 }}"
+  when: sealed_deploy.rc != 0
+
+- name: Apply Sealed Secrets
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} apply --server-side
+    -f /tmp/sealed-secrets.yaml
+  register: sealed_apply
+  changed_when: "'configured' in sealed_apply.stdout or 'created' in sealed_apply.stdout"
+  when: sealed_deploy.rc != 0
+
+- name: Wait for Argo CD core controllers
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n {{ argo_cd_namespace }}
+    rollout status {{ item }} --timeout=300s
+  loop:
+    - deployment/argocd-redis
+    - statefulset/argocd-application-controller
+    - deployment/argocd-repo-server
+    - deployment/argocd-applicationset-controller
+  changed_when: false
+
+- name: Wait for Sealed Secrets controller
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n kube-system
+    rollout status deployment/sealed-secrets-controller --timeout=180s
+  changed_when: false
+
+- name: Apply bootstrap helpers (RBAC + Application health)
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -k
+    {{ repo_root }}/kubernetes/bootstrap/argocd
+  register: bootstrap_k
+  changed_when: "'configured' in bootstrap_k.stdout or 'created' in bootstrap_k.stdout"
+
+- name: Patch argocd-cm with Application health for sync-waves
+  ansible.builtin.shell: |
+    set -euo pipefail
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n {{ argo_cd_namespace }} \
+      get configmap argocd-cm -o json > /tmp/argocd-cm.json
+    set +e
+    python3 - <<'PY'
+    import json
+    path = "/tmp/argocd-cm.json"
+    with open(path) as f:
+        cm = json.load(f)
+    data = cm.setdefault("data", {})
+    key = "resource.customizations.health.argoproj.io_Application"
+    lua = (
+        "hs = {}\n"
+        "hs.status = \"Progressing\"\n"
+        "hs.message = \"\"\n"
+        "if obj.status ~= nil then\n"
+        "  if obj.status.health ~= nil then\n"
+        "    hs.status = obj.status.health.status\n"
+        "    if obj.status.health.message ~= nil then\n"
+        "      hs.message = obj.status.health.message\n"
+        "    end\n"
+        "  end\n"
+        "end\n"
+        "return hs\n"
+    )
+    if data.get(key) != lua:
+        data[key] = lua
+        with open(path, "w") as f:
+            json.dump(cm, f)
+        raise SystemExit(0)
+    raise SystemExit(3)
+    PY
+    rc=$?
+    set -e
+    if [ "$rc" -eq 0 ]; then
+      {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f /tmp/argocd-cm.json
+      echo CHANGED
+    elif [ "$rc" -eq 3 ]; then
+      echo OK
+    else
+      exit "$rc"
+    fi
+  register: argo_cm_health
+  changed_when: "'CHANGED' in argo_cm_health.stdout"
+  args:
+    executable: /bin/bash

@@ -17,11 +17,21 @@ Products deploy from `dios-deployments` and consume resources through the [Infra
 
 ## Bootstrap (internal node)
 
-1. Inventory the host in `ansible/inventories/internal`.
-2. Run the site playbook (base → hardening → storage → k3s).
-3. Apply `kubernetes/bootstrap/argocd` once.
-4. Apply the root Application in `kubernetes/clusters/internal`.
-5. Argo CD reconciles platform → operators → stateful services → dependents → observability.
+```bash
+# on srv-ai01, after cloning this repo and preparing Vault secrets
+./bootstrap.sh internal
+```
+
+One playbook installs host foundation, K3s, Argo CD, Sealed Secrets trust,
+GitHub/GHCR credentials, the root App of Apps, then verifies Applications
+(including `stage-media` when sealed secrets decrypt).
+
+- Secrets: [`bootstrap/README.md`](bootstrap/README.md)
+- Wipe + first run: [`recovery/runbooks/internal-wipe.md`](recovery/runbooks/internal-wipe.md)
+- Ansible details: [`ansible/README.md`](ansible/README.md)
+
+Argo CD then reconciles platform → operators → data → temporal/clamav →
+observability → `dios-deployments` (sync-wave 80).
 
 Detailed design: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

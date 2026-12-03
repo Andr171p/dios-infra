@@ -1,0 +1,66 @@
+---
+- name: Apply AppProject platform (sourceRepos for infra + deployments)
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f
+    {{ repo_root }}/kubernetes/clusters/internal/gitops/project-platform.yaml
+  register: project_apply
+  changed_when: "'configured' in project_apply.stdout or 'created' in project_apply.stdout"
+
+- name: Apply root App of Apps
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f
+    {{ gitops_root_application }}
+  register: root_app
+  changed_when: "'configured' in root_app.stdout or 'created' in root_app.stdout"
+
+- name: Refresh root application
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd
+    annotate application dios-infra-internal
+    argocd.argoproj.io/refresh=hard --overwrite
+  changed_when: false
+  failed_when: false
+
+- name: Wait until child Applications from gitops path exist
+  ansible.builtin.shell: |
+    set -euo pipefail
+    count="$({{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd get applications \
+      -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | wc -l)"
+    echo "$count"
+    test "$count" -ge 5
+  register: apps_present
+  until: apps_present.rc == 0
+  retries: 60
+  delay: 10
+  changed_when: false
+  args:
+    executable: /bin/bash
+
+- name: Ensure dios-deployments-bootstrap Application is present
+  ansible.builtin.command: >-
+    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd
+    get application dios-deployments-bootstrap -o name
+  register: deployments_bootstrap
+  until: deployments_bootstrap.rc == 0
+  retries: 60
+  delay: 10
+  changed_when: false
+
+- name: Wait for required Applications to become Healthy
+  ansible.builtin.shell: |
+    set -euo pipefail
+    app="{{ item }}"
+    health="$({{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd get application "$app" \
+      -o jsonpath='{.status.health.status}' 2>/dev/null || true)"
+    sync="$({{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd get application "$app" \
+      -o jsonpath='{.status.sync.status}' 2>/dev/null || true)"
+    echo "$app health=${health:-missing} sync=${sync:-missing}"
+    test "$health" = "Healthy"
+  loop: "{{ gitops_required_apps }}"
+  register: gitops_health
+  until: gitops_health.rc == 0
+  retries: "{{ (gitops_wait_timeout_seconds / 15) | int }}"
+  delay: 15
+  changed_when: false
+  args:
+    executable: /bin/bash

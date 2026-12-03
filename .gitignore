@@ -3,6 +3,7 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 .venv/
+.venv-bootstrap/
 venv/
 
 # Local secrets and kube material
