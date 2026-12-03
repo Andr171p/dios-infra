@@ -44,6 +44,8 @@
     }
     apply_repo_secret "repo-dios-git" "${INFRA_REPO_URL}"
     apply_repo_secret "repo-dios-git-deployments" "${DEPLOYMENTS_REPO_URL}"
+  args:
+    executable: /bin/bash
   environment:
     KUBECTL: "{{ kubectl }}"
     KUBECONFIG: "{{ kubeconfig }}"
@@ -66,6 +68,8 @@
       --docker-password="${GHCR_PASSWORD}" \
       --dry-run=client -o yaml |
       "${KUBECTL}" --kubeconfig="${KUBECONFIG}" apply -f -
+  args:
+    executable: /bin/bash
   environment:
     KUBECTL: "{{ kubectl }}"
     KUBECONFIG: "{{ kubeconfig }}"
@@ -84,6 +88,8 @@
       -p '{"imagePullSecrets":[{"name":"{{ bootstrap_ghcr_secret_name }}"}]}' \
       >/dev/null
     echo patched
+  args:
+    executable: /bin/bash
   loop: "{{ bootstrap_ghcr_namespaces }}"
   register: sa_patch
   changed_when: "'patched' in sa_patch.stdout"
@@ -95,5 +101,7 @@
     set -euo pipefail
     export KUBECTL="{{ kubectl }} --kubeconfig={{ kubeconfig }}"
     bash "{{ repo_root }}/recovery/scripts/ensure-postgres-role-secrets.sh"
+  args:
+    executable: /bin/bash
   register: pg_roles
   changed_when: "'created ' in pg_roles.stdout"

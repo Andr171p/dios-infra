@@ -89,6 +89,8 @@
     dep="{{ item }}"
     {{ kubectl }} --kubeconfig={{ kubeconfig }} -n {{ verification_media_namespace }} \
       rollout status "deployment/${dep}" --timeout={{ verification_timeout_seconds }}s
+  args:
+    executable: /bin/bash
   loop: "{{ verification_media_ready_deployments }}"
   register: verify_rollout
   changed_when: false
