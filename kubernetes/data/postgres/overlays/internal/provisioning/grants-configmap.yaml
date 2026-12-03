@@ -9,10 +9,15 @@ data:
   apply-grants.sh: |
     #!/usr/bin/env bash
     # Idempotent schema grants after REVOKE ALL ON SCHEMA public FROM PUBLIC.
+    # ALTER DEFAULT PRIVILEGES FOR ROLE x must run as x (or a superuser) — not as owner.
     set -euo pipefail
     export PGHOST="${PGHOST:-postgres-shared-rw}"
     export PGPORT="${PGPORT:-5432}"
     export PGSSLMODE="${PGSSLMODE:-require}"
+
+    read_password() {
+      cat "/secrets/$1/password"
+    }
 
     apply_media() {
       local env="$1"
@@ -21,15 +26,18 @@ data:
       local app="${env}_media_app"
       local migrator="${env}_media_migrator"
       local owner_secret="role-${env}-media-owner"
-      local password
-      password="$(cat "/secrets/${owner_secret}/password")"
+      local migrator_secret="role-${env}-media-migrator"
       echo "grants: ${db}"
-      PGPASSWORD="${password}" psql -v ON_ERROR_STOP=1 -U "${owner}" -d "${db}" <<SQL
+      PGPASSWORD="$(read_password "${owner_secret}")" \
+        psql -v ON_ERROR_STOP=1 -U "${owner}" -d "${db}" <<SQL
     GRANT USAGE, CREATE ON SCHEMA public TO ${migrator};
     GRANT USAGE ON SCHEMA public TO ${app};
-    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrator} IN SCHEMA public
+    SQL
+      PGPASSWORD="$(read_password "${migrator_secret}")" \
+        psql -v ON_ERROR_STOP=1 -U "${migrator}" -d "${db}" <<SQL
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public
       GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${app};
-    ALTER DEFAULT PRIVILEGES FOR ROLE ${migrator} IN SCHEMA public
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public
       GRANT USAGE, SELECT ON SEQUENCES TO ${app};
     SQL
     }
@@ -41,15 +49,11 @@ data:
       local owner="${env}_${product}_owner"
       local app="${env}_${product}_app"
       local owner_secret="role-${env}-${product}-owner"
-      local password
-      password="$(cat "/secrets/${owner_secret}/password")"
       echo "grants: ${db}"
-      PGPASSWORD="${password}" psql -v ON_ERROR_STOP=1 -U "${owner}" -d "${db}" <<SQL
+      # App both migrates and serves these DBs; schema CREATE is enough.
+      PGPASSWORD="$(read_password "${owner_secret}")" \
+        psql -v ON_ERROR_STOP=1 -U "${owner}" -d "${db}" <<SQL
     GRANT USAGE, CREATE ON SCHEMA public TO ${app};
-    ALTER DEFAULT PRIVILEGES FOR ROLE ${app} IN SCHEMA public
-      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${app};
-    ALTER DEFAULT PRIVILEGES FOR ROLE ${app} IN SCHEMA public
-      GRANT USAGE, SELECT ON SEQUENCES TO ${app};
     SQL
     }
 

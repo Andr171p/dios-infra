@@ -58,10 +58,20 @@ spec:
                     - key: password
                       path: role-stage-media-owner/password
               - secret:
+                  name: role-stage-media-migrator
+                  items:
+                    - key: password
+                      path: role-stage-media-migrator/password
+              - secret:
                   name: role-demo-media-owner
                   items:
                     - key: password
                       path: role-demo-media-owner/password
+              - secret:
+                  name: role-demo-media-migrator
+                  items:
+                    - key: password
+                      path: role-demo-media-migrator/password
               - secret:
                   name: role-stage-kb-owner
                   items:
