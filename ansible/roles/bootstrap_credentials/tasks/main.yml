@@ -24,45 +24,57 @@
       - bootstrap_secrets.github.token | default('') | length > 0
     fail_msg: bootstrap_secrets.github.token is required for Argo repository Secrets
 
+# Pass secrets via env (not shell interpolation). Keep no_log on the task that
+# touches the token; on failure re-run with -e bootstrap_credentials_debug=true.
 - name: Apply Argo CD repository credentials
   ansible.builtin.shell: |
     set -euo pipefail
     apply_repo_secret() {
       local name="$1"
       local url="$2"
-      {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd create secret generic "${name}" \
+      "${KUBECTL}" --kubeconfig="${KUBECONFIG}" -n argocd create secret generic "${name}" \
         --from-literal=type=git \
         --from-literal=url="${url}" \
-        --from-literal=username={{ bootstrap_secrets.github.username | default('x-access-token') | quote }} \
-        --from-literal=password={{ bootstrap_secrets.github.token | quote }} \
+        --from-literal=username="${GIT_USERNAME}" \
+        --from-literal=password="${GIT_PASSWORD}" \
         --dry-run=client -o yaml |
-        {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f -
-      {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd label secret "${name}" \
+        "${KUBECTL}" --kubeconfig="${KUBECONFIG}" apply -f -
+      "${KUBECTL}" --kubeconfig="${KUBECONFIG}" -n argocd label secret "${name}" \
         argocd.argoproj.io/secret-type=repository --overwrite
     }
-    apply_repo_secret \
-      {{ bootstrap_repo_secret_name | quote }} \
-      {{ dios.repositories.infrastructure | regex_replace('\\.git$', '') | quote }}
-    apply_repo_secret \
-      {{ (bootstrap_repo_secret_name ~ '-deployments') | quote }} \
-      {{ dios.repositories.deployments | regex_replace('\\.git$', '') | quote }}
+    apply_repo_secret "repo-dios-git" "${INFRA_REPO_URL}"
+    apply_repo_secret "repo-dios-git-deployments" "${DEPLOYMENTS_REPO_URL}"
+  environment:
+    KUBECTL: "{{ kubectl }}"
+    KUBECONFIG: "{{ kubeconfig }}"
+    GIT_USERNAME: "{{ bootstrap_secrets.github.username | default('x-access-token') }}"
+    GIT_PASSWORD: "{{ bootstrap_secrets.github.token }}"
+    INFRA_REPO_URL: "{{ dios.repositories.infrastructure | regex_replace('\\.git$', '') }}"
+    DEPLOYMENTS_REPO_URL: "{{ dios.repositories.deployments | regex_replace('\\.git$', '') }}"
   register: repo_secret_apply
-  changed_when: "'created' in repo_secret_apply.stdout or 'configured' in repo_secret_apply.stdout or 'labeled' in repo_secret_apply.stderr"
-  no_log: true
+  changed_when: >-
+    ('created' in repo_secret_apply.stdout) or
+    ('configured' in repo_secret_apply.stdout)
+  no_log: "{{ not (bootstrap_credentials_debug | default(false) | bool) }}"
 
 - name: Create or update ghcr-readonly imagePullSecret
   ansible.builtin.shell: |
     set -euo pipefail
-    {{ kubectl }} --kubeconfig={{ kubeconfig }} -n {{ item }} create secret docker-registry {{ bootstrap_ghcr_secret_name }} \
-      --docker-server={{ dios.registry.host }} \
-      --docker-username={{ bootstrap_secrets.ghcr.username | quote }} \
-      --docker-password={{ bootstrap_secrets.ghcr.token | quote }} \
+    "${KUBECTL}" --kubeconfig="${KUBECONFIG}" -n "{{ item }}" create secret docker-registry "{{ bootstrap_ghcr_secret_name }}" \
+      --docker-server="{{ dios.registry.host }}" \
+      --docker-username="${GHCR_USERNAME}" \
+      --docker-password="${GHCR_PASSWORD}" \
       --dry-run=client -o yaml |
-      {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f -
+      "${KUBECTL}" --kubeconfig="${KUBECONFIG}" apply -f -
+  environment:
+    KUBECTL: "{{ kubectl }}"
+    KUBECONFIG: "{{ kubeconfig }}"
+    GHCR_USERNAME: "{{ bootstrap_secrets.ghcr.username }}"
+    GHCR_PASSWORD: "{{ bootstrap_secrets.ghcr.token }}"
   loop: "{{ bootstrap_ghcr_namespaces }}"
   register: ghcr_secret
   changed_when: "'created' in ghcr_secret.stdout or 'configured' in ghcr_secret.stdout"
-  no_log: true
+  no_log: "{{ not (bootstrap_credentials_debug | default(false) | bool) }}"
 
 - name: Patch default SA to use ghcr-readonly
   ansible.builtin.shell: |
