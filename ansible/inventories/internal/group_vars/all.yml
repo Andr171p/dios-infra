@@ -45,7 +45,9 @@ dios:
     secrets_encryption: true
   argocd:
     namespace: argocd
-    hostname: argocd.dios.internal
+    # Traefik Ingress; use :30080 while host httpd holds :80.
+    hostname: argocd.ops.10.1.50.109.sslip.io
+    public_url: http://argocd.ops.10.1.50.109.sslip.io:30080
   sealed_secrets:
     # Controller from upstream bitnami install lands in kube-system.
     namespace: kube-system

@@ -8,6 +8,7 @@ resources:
   - 20-policies.yaml
   - 20-storage.yaml
   - 25-internal-ca.yaml
+  - 26-argocd-ui.yaml
   - 30-cnpg-operator.yaml
   - 40-mongodb-shared.yaml
   - 40-postgres-shared.yaml
