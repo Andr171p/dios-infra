@@ -8,36 +8,6 @@
   register: ns_cred
   changed_when: "'created' in ns_cred.stdout"
 
-- name: Build GitHub PAT repo credential manifest
-  when: bootstrap_secrets.github.token | default('') | length > 0
-  ansible.builtin.set_fact:
-    argo_repo_secret_manifest: |
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: {{ bootstrap_repo_secret_name }}
-        namespace: argocd
-        labels:
-          argocd.argoproj.io/secret-type: repository
-      stringData:
-        type: git
-        url: {{ dios.repositories.infrastructure | regex_replace('\\.git$', '') }}
-        username: {{ bootstrap_secrets.github.username | default('x-access-token') }}
-        password: {{ bootstrap_secrets.github.token }}
-      ---
-      apiVersion: v1
-      kind: Secret
-      metadata:
-        name: {{ bootstrap_repo_secret_name }}-deployments
-        namespace: argocd
-        labels:
-          argocd.argoproj.io/secret-type: repository
-      stringData:
-        type: git
-        url: {{ dios.repositories.deployments | regex_replace('\\.git$', '') }}
-        username: {{ bootstrap_secrets.github.username | default('x-access-token') }}
-        password: {{ bootstrap_secrets.github.token }}
-
 - name: Fail when GitHub App auth requested without token helper
   when:
     - bootstrap_secrets.github.token | default('') | length == 0
@@ -48,26 +18,45 @@
       Put a PAT with Contents:read into bootstrap_secrets.github.token for training,
       or pre-create argocd repository Secrets manually.
 
+- name: Require GitHub PAT for repository credentials
+  ansible.builtin.assert:
+    that:
+      - bootstrap_secrets.github.token | default('') | length > 0
+    fail_msg: bootstrap_secrets.github.token is required for Argo repository Secrets
+
 - name: Apply Argo CD repository credentials
-  when: argo_repo_secret_manifest is defined
   ansible.builtin.shell: |
     set -euo pipefail
-    cat <<'EOF' | {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f -
-    {{ argo_repo_secret_manifest }}
-    EOF
+    apply_repo_secret() {
+      local name="$1"
+      local url="$2"
+      {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd create secret generic "${name}" \
+        --from-literal=type=git \
+        --from-literal=url="${url}" \
+        --from-literal=username={{ bootstrap_secrets.github.username | default('x-access-token') | quote }} \
+        --from-literal=password={{ bootstrap_secrets.github.token | quote }} \
+        --dry-run=client -o yaml |
+        {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f -
+      {{ kubectl }} --kubeconfig={{ kubeconfig }} -n argocd label secret "${name}" \
+        argocd.argoproj.io/secret-type=repository --overwrite
+    }
+    apply_repo_secret \
+      {{ bootstrap_repo_secret_name | quote }} \
+      {{ dios.repositories.infrastructure | regex_replace('\\.git$', '') | quote }}
+    apply_repo_secret \
+      {{ (bootstrap_repo_secret_name ~ '-deployments') | quote }} \
+      {{ dios.repositories.deployments | regex_replace('\\.git$', '') | quote }}
   register: repo_secret_apply
-  changed_when: "'created' in repo_secret_apply.stdout or 'configured' in repo_secret_apply.stdout"
+  changed_when: "'created' in repo_secret_apply.stdout or 'configured' in repo_secret_apply.stdout or 'labeled' in repo_secret_apply.stderr"
   no_log: true
 
 - name: Create or update ghcr-readonly imagePullSecret
   ansible.builtin.shell: |
     set -euo pipefail
-    auth="$(printf '%s:%s' '{{ bootstrap_secrets.ghcr.username }}' '{{ bootstrap_secrets.ghcr.token }}' | base64 -w0 2>/dev/null || printf '%s:%s' '{{ bootstrap_secrets.ghcr.username }}' '{{ bootstrap_secrets.ghcr.token }}' | base64 | tr -d '\n')"
-    dockerconfig="{\"auths\":{\"{{ dios.registry.host }}\":{\"username\":\"{{ bootstrap_secrets.ghcr.username }}\",\"password\":\"{{ bootstrap_secrets.ghcr.token }}\",\"auth\":\"${auth}\"}}}"
     {{ kubectl }} --kubeconfig={{ kubeconfig }} -n {{ item }} create secret docker-registry {{ bootstrap_ghcr_secret_name }} \
       --docker-server={{ dios.registry.host }} \
-      --docker-username={{ bootstrap_secrets.ghcr.username }} \
-      --docker-password={{ bootstrap_secrets.ghcr.token }} \
+      --docker-username={{ bootstrap_secrets.ghcr.username | quote }} \
+      --docker-password={{ bootstrap_secrets.ghcr.token | quote }} \
       --dry-run=client -o yaml |
       {{ kubectl }} --kubeconfig={{ kubeconfig }} apply -f -
   loop: "{{ bootstrap_ghcr_namespaces }}"
