@@ -15,5 +15,9 @@ spec:
     server: https://kubernetes.default.svc
     namespace: platform-data
   syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
     syncOptions:
       - ServerSideApply=true
+      - CreateNamespace=false

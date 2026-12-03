@@ -105,3 +105,13 @@
     executable: /bin/bash
   register: pg_roles
   changed_when: "'created ' in pg_roles.stdout"
+
+- name: Ensure MongoDB root/keyfile Secrets
+  ansible.builtin.shell: |
+    set -euo pipefail
+    export KUBECTL="{{ kubectl }} --kubeconfig={{ kubeconfig }}"
+    bash "{{ repo_root }}/recovery/scripts/ensure-mongodb-secrets.sh"
+  args:
+    executable: /bin/bash
+  register: mongo_secrets
+  changed_when: "'created ' in mongo_secrets.stdout"

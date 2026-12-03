@@ -22,5 +22,9 @@ spec:
     server: https://kubernetes.default.svc
     namespace: platform-workflows
   syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
     syncOptions:
       - ServerSideApply=true
+      - CreateNamespace=false
