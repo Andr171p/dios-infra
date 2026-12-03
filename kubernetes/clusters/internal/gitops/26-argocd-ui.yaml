@@ -16,21 +16,9 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
-  ignoreDifferences:
-    - group: ""
-      kind: ConfigMap
-      name: argocd-cm
-      jsonPointers:
-        - /data
-    - group: ""
-      kind: ConfigMap
-      name: argocd-cmd-params-cm
-      jsonPointers:
-        - /data
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
-      - ServerSideApply=true
-      - RespectIgnoreDifferences=true
+      - CreateNamespace=false

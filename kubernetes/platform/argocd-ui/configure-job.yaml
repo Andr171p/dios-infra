@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: argocd-ui-configure
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  ttlSecondsAfterFinished: 600
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        dios.internal/component: argocd-ui
+    spec:
+      serviceAccountName: argocd-ui-configure
+      restartPolicy: Never
+      containers:
+        - name: configure
+          # docker.io is reachable on the internal node (see dios-infra registry notes).
+          image: docker.io/bitnami/kubectl:1.31.4
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              set -euo pipefail
+              URL="http://argocd.ops.10.1.50.109.sslip.io:30080"
+              kubectl -n argocd patch configmap argocd-cmd-params-cm --type merge \
+                -p '{"data":{"server.insecure":"true"}}'
+              kubectl -n argocd patch configmap argocd-cm --type merge \
+                -p "{\"data\":{\"url\":\"${URL}\"}}"
+              kubectl -n argocd rollout restart deploy/argocd-server
+              kubectl -n argocd rollout status deploy/argocd-server --timeout=180s

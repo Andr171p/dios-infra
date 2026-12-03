@@ -3,7 +3,9 @@ kind: Kustomization
 namespace: argocd
 resources:
   - ingress.yaml
-  - cmd-params-patch.yaml
-  - url-patch.yaml
-commonLabels:
-  dios.internal/component: argocd-ui
+  - rbac.yaml
+  - configure-job.yaml
+labels:
+  - pairs:
+      dios.internal/component: argocd-ui
+    includeSelectors: false
